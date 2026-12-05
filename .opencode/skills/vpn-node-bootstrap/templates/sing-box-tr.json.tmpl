@@ -1,0 +1,79 @@
+{
+  "log": {
+    "level": "info",
+    "timestamp": true
+  },
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090",
+      "secret": "__CLASH_SECRET__"
+    }
+  },
+  "inbounds": [
+    {
+      "type": "vless",
+      "tag": "reality-from-hoass",
+      "listen": "::",
+      "listen_port": 443,
+      "users": [
+        {
+          "name": "hoass",
+          "uuid": "__INBOUND_UUID__",
+          "flow": "xtls-rprx-vision"
+        }
+      ],
+      "tls": {
+        "enabled": true,
+        "server_name": "__DECOY_DOMAIN__",
+        "reality": {
+          "enabled": true,
+          "handshake": {
+            "server": "127.0.0.1",
+            "server_port": 8443
+          },
+          "private_key": "__REALITY_PRIVATE_KEY__",
+          "short_id": [
+            "__REALITY_SHORT_ID__"
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "to-gwnl",
+      "server": "__GWNL_HOST__",
+      "server_port": 443,
+      "uuid": "__GWNL_UUID__",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "__GWNL_SNI__",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "__GWNL_PBK__",
+          "short_id": "__GWNL_SID__"
+        }
+      }
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    },
+    {
+      "type": "selector",
+      "tag": "exit",
+      "outbounds": ["to-gwnl", "direct"],
+      "default": "to-gwnl"
+    }
+  ],
+  "route": {
+    "final": "exit",
+    "auto_detect_interface": true
+  }
+}

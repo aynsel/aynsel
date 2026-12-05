@@ -1,0 +1,8 @@
+[Unit]
+Description=TR exit failover check (gwnl REALITY -> direct)
+After=sing-box.service
+Requires=sing-box.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tr-exit-failover.sh

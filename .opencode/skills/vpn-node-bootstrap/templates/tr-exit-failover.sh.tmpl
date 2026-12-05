@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+API="http://127.0.0.1:9090"
+AUTH="Authorization: Bearer __CLASH_SECRET__"
+PRIMARY="to-gwnl"
+FALLBACK="direct"
+STATE_FILE=/run/tr-exit-failover.state
+
+now() {
+  curl -fsS -H "$AUTH" "$API/proxies/exit" | python3 -c 'import sys,json;print(json.load(sys.stdin)["now"])'
+}
+
+set_exit() {
+  local name="$1"
+  curl -fsS -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+    "$API/proxies/exit" -d "{\"name\":\"$name\"}" >/dev/null
+}
+
+primary_ok() {
+  local body
+  body=$(curl -sS -m 8 -H "$AUTH" \
+    "$API/proxies/${PRIMARY}/delay?timeout=5000&url=http://www.gstatic.com/generate_204" || true)
+  echo "$body" | python3 -c 'import sys,json
+try:
+  d=json.load(sys.stdin)
+  delay=d.get("delay",0)
+  raise SystemExit(0 if isinstance(delay,int) and delay>0 else 1)
+except Exception:
+  raise SystemExit(1)' 2>/dev/null
+}
+
+cur=$(now || echo unknown)
+if primary_ok; then
+  if [[ "$cur" != "$PRIMARY" ]]; then
+    set_exit "$PRIMARY"
+    echo "$(date -Is) RECOVER -> $PRIMARY (was $cur)" >> /var/log/tr-exit-failover.log
+  fi
+  echo ok > "$STATE_FILE"
+else
+  if [[ "$cur" != "$FALLBACK" ]]; then
+    set_exit "$FALLBACK"
+    echo "$(date -Is) FAIL -> $FALLBACK (was $cur)" >> /var/log/tr-exit-failover.log
+  fi
+  echo fail > "$STATE_FILE"
+fi
